@@ -1,0 +1,113 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>STALKER TSUNAMI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101510;color:#eee;font-family:Arial;overflow:hidden}
+#game{width:100vw;height:100vh;display:block;background:#242d24;touch-action:none}
+#hud{position:absolute;top:12px;left:12px;font-weight:bold;font-size:17px;text-shadow:2px 2px #000}
+#help{position:absolute;bottom:20px;width:100%;text-align:center;color:#ddd;text-shadow:2px 2px #000}
+#start{position:absolute;inset:0;background:#111d;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+button{background:#81904a;color:white;border:2px solid #c2ce83;padding:15px 30px;font-size:20px;border-radius:8px}
+h1{color:#b5c77a;text-shadow:3px 3px #000}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">☢ STALKER TSUNAMI<br>Группа: <span id="count">1</span><br>Артефакты: <span id="coins">0</span></div>
+<div id="help">Нажми на экран, чтобы прыгнуть</div>
+<div id="start">
+<h1>☢ STALKER TSUNAMI</h1>
+<p>Собери свою группу сталкеров!</p>
+<button onclick="begin()">НАЧАТЬ</button>
+</div>
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+let w,h,playing=false,score=0,count=1;
+let player={x:90,y:0,vy:0,ground:true};
+let obstacles=[],people=[],artifacts=[];
+let speed=4,frame=0;
+function resize(){
+w=canvas.width=innerWidth*devicePixelRatio;
+h=canvas.height=innerHeight*devicePixelRatio;
+ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+w=innerWidth;h=innerHeight;
+}
+addEventListener("resize",resize);resize();
+function jump(){
+if(!playing)return;
+if(player.ground){player.vy=-13;player.ground=false}
+}
+canvas.addEventListener("pointerdown",jump);
+function begin(){
+document.getElementById("start").style.display="none";
+score=0;count=1;speed=4;frame=0;
+obstacles=[];people=[];artifacts=[];
+player.y=h-105;player.vy=0;player.ground=true;
+playing=true;loop();
+}
+function stalker(x,y,scale=1){
+ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ctx.fillStyle="#343d32";ctx.fillRect(-9,-35,18,25);
+ctx.fillStyle="#77785f";ctx.beginPath();ctx.arc(0,-43,10,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="#c7c8aa";ctx.fillRect(-8,-47,16,7);
+ctx.fillStyle="#222";ctx.fillRect(-7,-18,5,17);ctx.fillRect(3,-18,5,17);
+ctx.fillStyle="#454c3b";ctx.fillRect(-12,-34,24,5);
+ctx.restore();
+}
+function loop(){
+if(!playing)return;
+ctx.clearRect(0,0,w,h);
+let ground=h-65;
+let sky=ctx.createLinearGradient(0,0,0,h);
+sky.addColorStop(0,"#28362d");sky.addColorStop(1,"#62634a");
+ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ctx.fillStyle="#333b2d";ctx.fillRect(0,ground,w,65);
+ctx.fillStyle="#596044";
+for(let i=0;i<10;i++){
+let x=(i*150-frame*speed*.5)%(w+150);
+ctx.fillRect(x,ground-75,35,75);
+ctx.fillRect(x-12,ground-88,60,15);
+}
+frame++;
+player.vy+=.65;player.y+=player.vy;
+if(player.y>=ground){player.y=ground;player.vy=0;player.ground=true}
+stalker(player.x,player.y);
+if(frame%100===0)obstacles.push({x:w+30});
+if(frame%150===0)people.push({x:w+30});
+if(frame%75===0)artifacts.push({x:w+30});
+obstacles.forEach(o=>{
+o.x-=speed;ctx.fillStyle="#505247";ctx.fillRect(o.x,ground-35,35,35);
+ctx.fillStyle="#aaa";ctx.fillRect(o.x+5,ground-30,25,5);
+if(Math.abs(o.x-player.x)<27&&player.y>ground-45){playing=false;gameOver()}
+});
+people.forEach(p=>{
+p.x-=speed;
+stalker(p.x,ground,.85);
+if(Math.abs(p.x-player.x)<25){p.x=-100;count++;document.getElementById("count").textContent=count}
+});
+artifacts.forEach(a=>{
+a.x-=speed;
+ctx.fillStyle="#a6e7c2";ctx.beginPath();ctx.moveTo(a.x,ground-65);ctx.lineTo(a.x+12,ground-45);ctx.lineTo(a.x,ground-25);ctx.lineTo(a.x-12,ground-45);ctx.fill();
+if(Math.abs(a.x-player.x)<23){a.x=-100;score++;document.getElementById("coins").textContent=score}
+});
+obstacles=obstacles.filter(o=>o.x>-50);
+people=people.filter(p=>p.x>-50);
+artifacts=artifacts.filter(a=>a.x>-50);
+speed=Math.min(8,4+frame/1500);
+requestAnimationFrame(loop);
+}
+function gameOver(){
+document.getElementById("start").style.display="flex";
+document.querySelector("#start h1").textContent="ГРУППА ПОТЕРЯЛАСЬ";
+document.querySelector("#start p").textContent="Собрано артефактов: "+score;
+document.querySelector("#start button").textContent="ЕЩЁ РАЗ";
+}
+</script>
+</body>
+</html>
