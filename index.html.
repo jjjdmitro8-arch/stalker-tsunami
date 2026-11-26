@@ -7,106 +7,375 @@
 <title>STALKER TSUNAMI</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101510;color:#eee;font-family:Arial;overflow:hidden}
-#game{width:100vw;height:100vh;display:block;background:#242d24;touch-action:none}
-#hud{position:absolute;top:12px;left:12px;font-weight:bold;font-size:17px;text-shadow:2px 2px #000}
-#help{position:absolute;bottom:20px;width:100%;text-align:center;color:#ddd;text-shadow:2px 2px #000}
-#start{position:absolute;inset:0;background:#111d;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}
-button{background:#81904a;color:white;border:2px solid #c2ce83;padding:15px 30px;font-size:20px;border-radius:8px}
-h1{color:#b5c77a;text-shadow:3px 3px #000}
+body{
+ margin:0;overflow:hidden;background:#111710;
+ font-family:Arial,sans-serif;color:white;
+ touch-action:none
+}
+canvas{display:block;width:100vw;height:100vh}
+#hud{
+ position:absolute;top:15px;left:15px;
+ background:#101810cc;border:1px solid #81905c;
+ padding:12px 16px;border-radius:8px;
+ font-size:15px;line-height:1.8;
+ pointer-events:none
+}
+#title{color:#c2d18b;font-weight:bold;font-size:19px}
+#menu{
+ position:absolute;inset:0;display:flex;
+ align-items:center;justify-content:center;
+ flex-direction:column;text-align:center;
+ background:#101710dd;padding:20px
+}
+h1{font-size:35px;color:#b5c77a;text-shadow:3px 3px #000}
+p{color:#d0d0bd;max-width:300px;line-height:1.5}
+button{
+ border:2px solid #b5c77a;background:#59683b;
+ color:white;font-weight:bold;font-size:20px;
+ padding:16px 38px;border-radius:8px;
+ margin-top:15px
+}
+button:active{background:#829957}
+#hint{
+ position:absolute;bottom:18px;width:100%;
+ text-align:center;color:#eee;text-shadow:1px 2px #000;
+ pointer-events:none;font-size:14px
+}
 </style>
 </head>
 <body>
+
 <canvas id="game"></canvas>
-<div id="hud">☢ STALKER TSUNAMI<br>Группа: <span id="count">1</span><br>Артефакты: <span id="coins">0</span></div>
-<div id="help">Нажми на экран, чтобы прыгнуть</div>
-<div id="start">
-<h1>☢ STALKER TSUNAMI</h1>
-<p>Собери свою группу сталкеров!</p>
-<button onclick="begin()">НАЧАТЬ</button>
+
+<div id="hud">
+ <div id="title">☢ STALKER TSUNAMI</div>
+ Группа: <span id="group">1</span><br>
+ Артефакты: <span id="artifacts">0</span><br>
+ Расстояние: <span id="distance">0</span> м
 </div>
+
+<div id="hint">Коснись экрана, чтобы прыгнуть</div>
+
+<div id="menu">
+ <h1>☢ STALKER<br>TSUNAMI</h1>
+ <p>ЗОНА ОЖИДАЕТ ТЕБЯ</p>
+ <p>Собирай сталкеров, находи артефакты и преодолевай опасности Зоны!</p>
+ <button id="play">НАЧАТЬ ИГРУ</button>
+</div>
+
 <script>
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
-let w,h,playing=false,score=0,count=1;
-let player={x:90,y:0,vy:0,ground:true};
-let obstacles=[],people=[],artifacts=[];
-let speed=4,frame=0;
+
+let W=0,H=0,D=1;
+let running=false;
+let frame=0;
+let group=1;
+let artifacts=0;
+let distance=0;
+let speed=4;
+let obstacles=[];
+let recruits=[];
+let crystals=[];
+let particles=[];
+let player={x:100,y:0,vy:0,ground:true};
+let lastTime=0;
+let animation=0;
+
 function resize(){
-w=canvas.width=innerWidth*devicePixelRatio;
-h=canvas.height=innerHeight*devicePixelRatio;
-ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
-w=innerWidth;h=innerHeight;
+ D=Math.min(devicePixelRatio||1,2);
+ W=innerWidth;H=innerHeight;
+ canvas.width=W*D;
+ canvas.height=H*D;
+ ctx.setTransform(D,0,0,D,0,0);
 }
-addEventListener("resize",resize);resize();
+addEventListener("resize",resize);
+resize();
+
+function ground(){return H-75}
+
+function drawStalker(x,y,s=1,color="#424b3a"){
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.scale(s,s);
+
+ // legs
+ ctx.fillStyle="#242a22";
+ ctx.fillRect(-9,-19,7,19);
+ ctx.fillRect(3,-19,7,19);
+
+ // boots
+ ctx.fillStyle="#171a16";
+ ctx.fillRect(-11,-4,9,5);
+ ctx.fillRect(3,-4,10,5);
+
+ // backpack
+ ctx.fillStyle="#55583c";
+ ctx.fillRect(8,-43,10,24);
+
+ // body
+ ctx.fillStyle=color;
+ ctx.fillRect(-12,-47,24,29);
+
+ // vest
+ ctx.fillStyle="#6a704b";
+ ctx.fillRect(-10,-44,20,19);
+ ctx.fillStyle="#343c2c";
+ ctx.fillRect(-9,-32,18,4);
+
+ // arms
+ ctx.fillStyle="#424a37";
+ ctx.fillRect(-17,-44,6,24);
+ ctx.fillRect(11,-44,6,24);
+
+ // head
+ ctx.fillStyle="#a39e78";
+ ctx.beginPath();
+ ctx.arc(0,-55,10,0,Math.PI*2);
+ ctx.fill();
+
+ // gas mask
+ ctx.fillStyle="#303b35";
+ ctx.fillRect(-9,-58,18,10);
+ ctx.fillStyle="#b7c5a2";
+ ctx.fillRect(-7,-56,5,5);
+ ctx.fillRect(2,-56,5,5);
+
+ // helmet
+ ctx.fillStyle="#50583d";
+ ctx.beginPath();
+ ctx.arc(0,-60,11,Math.PI,0);
+ ctx.fill();
+
+ ctx.restore();
+}
+
+function background(){
+ let g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,"#26372f");
+ g.addColorStop(.55,"#53604a");
+ g.addColorStop(1,"#252b20");
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,W,H);
+
+ // distant forest
+ for(let i=0;i<12;i++){
+  let x=((i*125-frame*speed*.25)%(W+150)+W+150)%(W+150)-40;
+  ctx.fillStyle="#27362c";
+  ctx.beginPath();
+  ctx.moveTo(x,ground()-80);
+  ctx.lineTo(x+28,ground()-180-(i%3)*20);
+  ctx.lineTo(x+60,ground()-80);
+  ctx.fill();
+ }
+
+ // abandoned buildings
+ for(let i=0;i<5;i++){
+  let x=((i*240-frame*speed*.4)%(W+260)+W+260)%(W+260)-100;
+  ctx.fillStyle="#303a32";
+  ctx.fillRect(x,ground()-125,95,125);
+  ctx.fillStyle="#77765a";
+  for(let j=0;j<3;j++)
+   ctx.fillRect(x+12+j*26,ground()-105,12,18);
+  ctx.fillStyle="#252b25";
+  ctx.fillRect(x+25,ground()-50,22,50);
+ }
+
+ // road
+ ctx.fillStyle="#343a2d";
+ ctx.fillRect(0,ground(),W,H-ground());
+ ctx.fillStyle="#65634b";
+ ctx.fillRect(0,ground(),W,4);
+
+ // road marks
+ for(let i=0;i<10;i++){
+  let x=((i*100-frame*speed)%(W+100)+W+100)%(W+100);
+  ctx.fillStyle="#817e5c";
+  ctx.fillRect(x,ground()+35,35,3);
+ }
+}
+
+function obstacle(o){
+ ctx.fillStyle="#55584a";
+ ctx.fillRect(o.x,ground()-35,42,35);
+ ctx.fillStyle="#777b63";
+ ctx.fillRect(o.x+5,ground()-30,32,5);
+ ctx.fillStyle="#30372e";
+ ctx.fillRect(o.x+10,ground()-18,22,18);
+}
+
+function artifact(a){
+ ctx.save();
+ ctx.translate(a.x,ground()-43);
+ ctx.rotate(Math.sin(frame*.08)*.15);
+ ctx.fillStyle="#b9e9bb";
+ ctx.shadowColor="#9fffc5";
+ ctx.shadowBlur=15;
+ ctx.beginPath();
+ ctx.moveTo(0,-17);
+ ctx.lineTo(12,0);
+ ctx.lineTo(0,17);
+ ctx.lineTo(-12,0);
+ ctx.closePath();
+ ctx.fill();
+ ctx.shadowBlur=0;
+ ctx.strokeStyle="#e4ffe1";
+ ctx.stroke();
+ ctx.restore();
+}
+
+function spawn(){
+ if(frame%105===0)
+  obstacles.push({x:W+40});
+
+ if(frame%145===0)
+  recruits.push({x:W+40});
+
+ if(frame%85===0)
+  crystals.push({x:W+40});
+}
+
+function updateHUD(){
+ document.getElementById("group").textContent=group;
+ document.getElementById("artifacts").textContent=artifacts;
+ document.getElementById("distance").textContent=Math.floor(distance);
+}
+
 function jump(){
-if(!playing)return;
-if(player.ground){player.vy=-13;player.ground=false}
+ if(!running)return;
+ if(player.ground){
+  player.vy=-13;
+  player.ground=false;
+ }
 }
+
 canvas.addEventListener("pointerdown",jump);
-function begin(){
-document.getElementById("start").style.display="none";
-score=0;count=1;speed=4;frame=0;
-obstacles=[];people=[];artifacts=[];
-player.y=h-105;player.vy=0;player.ground=true;
-playing=true;loop();
-}
-function stalker(x,y,scale=1){
-ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
-ctx.fillStyle="#343d32";ctx.fillRect(-9,-35,18,25);
-ctx.fillStyle="#77785f";ctx.beginPath();ctx.arc(0,-43,10,0,Math.PI*2);ctx.fill();
-ctx.fillStyle="#c7c8aa";ctx.fillRect(-8,-47,16,7);
-ctx.fillStyle="#222";ctx.fillRect(-7,-18,5,17);ctx.fillRect(3,-18,5,17);
-ctx.fillStyle="#454c3b";ctx.fillRect(-12,-34,24,5);
-ctx.restore();
-}
-function loop(){
-if(!playing)return;
-ctx.clearRect(0,0,w,h);
-let ground=h-65;
-let sky=ctx.createLinearGradient(0,0,0,h);
-sky.addColorStop(0,"#28362d");sky.addColorStop(1,"#62634a");
-ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
-ctx.fillStyle="#333b2d";ctx.fillRect(0,ground,w,65);
-ctx.fillStyle="#596044";
-for(let i=0;i<10;i++){
-let x=(i*150-frame*speed*.5)%(w+150);
-ctx.fillRect(x,ground-75,35,75);
-ctx.fillRect(x-12,ground-88,60,15);
-}
-frame++;
-player.vy+=.65;player.y+=player.vy;
-if(player.y>=ground){player.y=ground;player.vy=0;player.ground=true}
-stalker(player.x,player.y);
-if(frame%100===0)obstacles.push({x:w+30});
-if(frame%150===0)people.push({x:w+30});
-if(frame%75===0)artifacts.push({x:w+30});
-obstacles.forEach(o=>{
-o.x-=speed;ctx.fillStyle="#505247";ctx.fillRect(o.x,ground-35,35,35);
-ctx.fillStyle="#aaa";ctx.fillRect(o.x+5,ground-30,25,5);
-if(Math.abs(o.x-player.x)<27&&player.y>ground-45){playing=false;gameOver()}
+document.getElementById("play").addEventListener("click",start);
+
+addEventListener("keydown",e=>{
+ if(e.code==="Space"||e.code==="ArrowUp"){
+  e.preventDefault();
+  jump();
+ }
 });
-people.forEach(p=>{
-p.x-=speed;
-stalker(p.x,ground,.85);
-if(Math.abs(p.x-player.x)<25){p.x=-100;count++;document.getElementById("count").textContent=count}
-});
-artifacts.forEach(a=>{
-a.x-=speed;
-ctx.fillStyle="#a6e7c2";ctx.beginPath();ctx.moveTo(a.x,ground-65);ctx.lineTo(a.x+12,ground-45);ctx.lineTo(a.x,ground-25);ctx.lineTo(a.x-12,ground-45);ctx.fill();
-if(Math.abs(a.x-player.x)<23){a.x=-100;score++;document.getElementById("coins").textContent=score}
-});
-obstacles=obstacles.filter(o=>o.x>-50);
-people=people.filter(p=>p.x>-50);
-artifacts=artifacts.filter(a=>a.x>-50);
-speed=Math.min(8,4+frame/1500);
-requestAnimationFrame(loop);
+
+function start(){
+ group=1;
+ artifacts=0;
+ distance=0;
+ speed=4;
+ frame=0;
+ obstacles=[];
+ recruits=[];
+ crystals=[];
+ particles=[];
+ player.y=ground();
+ player.vy=0;
+ player.ground=true;
+ running=true;
+ document.getElementById("menu").style.display="none";
+ lastTime=performance.now();
+ cancelAnimationFrame(animation);
+ animation=requestAnimationFrame(loop);
 }
+
 function gameOver(){
-document.getElementById("start").style.display="flex";
-document.querySelector("#start h1").textContent="ГРУППА ПОТЕРЯЛАСЬ";
-document.querySelector("#start p").textContent="Собрано артефактов: "+score;
-document.querySelector("#start button").textContent="ЕЩЁ РАЗ";
+ running=false;
+ document.getElementById("menu").style.display="flex";
+ document.querySelector("#menu h1").innerHTML="ГРУППА<br>РАССЕЯЛАСЬ";
+ document.querySelector("#menu p").textContent=
+ "Расстояние: "+Math.floor(distance)+" м | Артефакты: "+artifacts;
+ document.getElementById("play").textContent="ПОПРОБОВАТЬ СНОВА";
+}
+
+function loop(now){
+ if(!running)return;
+
+ const dt=Math.min((now-lastTime)/16.67,2);
+ lastTime=now;
+ frame++;
+ speed=Math.min(8,4+distance/1500);
+ distance+=speed*.08*dt;
+
+ background();
+
+ // player physics
+ player.vy+=.65*dt;
+ player.y+=player.vy*dt;
+ if(player.y>=ground()){
+  player.y=ground();
+  player.vy=0;
+  player.ground=true;
+ }
+
+ spawn();
+
+ // obstacles
+ for(let o of obstacles){
+  o.x-=speed*dt;
+  obstacle(o);
+
+  if(Math.abs(o.x+21-player.x)<26 &&
+     player.y>ground()-48){
+   gameOver();
+   return;
+  }
+ }
+
+ // recruits
+ for(let p of recruits){
+  p.x-=speed*dt;
+  drawStalker(p.x,ground(),.85,"#59664a");
+
+  if(Math.abs(p.x-player.x)<28){
+   p.x=-200;
+   group++;
+   updateHUD();
+  }
+ }
+
+ // artifacts
+ for(let a of crystals){
+  a.x-=speed*dt;
+  artifact(a);
+
+  if(Math.abs(a.x-player.x)<27 &&
+     Math.abs(player.y-ground())<65){
+   a.x=-200;
+   artifacts++;
+   updateHUD();
+  }
+ }
+
+ obstacles=obstacles.filter(o=>o.x>-60);
+ recruits=recruits.filter(p=>p.x>-60);
+ crystals=crystals.filter(a=>a.x>-60);
+
+ // crowd follows player
+ for(let i=0;i<Math.min(group-1,15);i++){
+  drawStalker(player.x-35-(i%5)*25,
+   ground()+Math.floor(i/5)*2,
+   .75,
+   i%2?"#62694a":"#424c3d");
+ }
+
+ drawStalker(player.x,player.y);
+
+ // atmospheric dust
+ if(frame%5===0){
+  particles.push({x:W+5,y:ground()-Math.random()*80,
+   life:40});
+ }
+ for(let p of particles){
+  p.x-=speed*.4*dt;
+  p.life--;
+  ctx.fillStyle="rgba(210,205,160,.35)";
+  ctx.fillRect(p.x,p.y,3,3);
+ }
+ particles=particles.filter(p=>p.life>0);
+
+ updateHUD();
+ animation=requestAnimationFrame(loop);
 }
 </script>
 </body>
